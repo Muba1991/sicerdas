@@ -1,0 +1,20 @@
+<%- include('header', { title: 'Logout' }) %>
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-5">
+      <div class="card shadow-lg border-0 rounded-4">
+        <div class="card-body p-4 text-center">
+          <i class="fa-solid fa-right-from-bracket fa-2x text-danger mb-3"></i>
+          <h5>Konfirmasi Logout</h5>
+          <p>Anda yakin ingin logout?</p>
+          <form action="/logout" method="post" class="d-flex gap-2 justify-content-center">
+            <a href="javascript:history.back()" class="btn btn-secondary">Batal</a>
+            <button class="btn btn-danger">Logout</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('footer') %>
+

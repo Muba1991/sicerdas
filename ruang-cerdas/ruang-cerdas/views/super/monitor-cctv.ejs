@@ -1,0 +1,145 @@
+<%- include('../partials/header', { title: 'Monitor CCTV' }) %>
+
+<div class="container py-3">
+  <div class="row g-3">
+    <div class="col-12">
+      <div class="card border-0 rounded-4 shadow">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-end gap-2">
+            <div class="flex-grow-1">
+              <label class="form-label mb-1"><i class="fa-solid fa-video me-2"></i>Pilih Kamera</label>
+              <select id="cameraSelect" class="form-select">
+                <option value="">— Tidak ada kamera —</option>
+              </select>
+            </div>
+            <div class="d-flex gap-2">
+              <button id="btnPlay" class="btn btn-gradient" disabled>
+                <i class="fa-solid fa-play me-1"></i>Putar
+              </button>
+              <button id="btnStop" class="btn btn-outline-secondary" disabled>
+                <i class="fa-solid fa-stop me-1"></i>Stop
+              </button>
+            </div>
+          </div>
+          <div class="form-text mt-2">
+            Hanya menampilkan perangkat bertipe <code>CCTV</code> dengan <code>stream.url</code> (HLS <code>.m3u8</code> disarankan). RTSP butuh proxy ke HLS.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-0 rounded-4 shadow">
+        <div class="card-body">
+          <div class="ratio ratio-16x9 rounded-3 overflow-hidden">
+            <video id="player" playsinline controls muted></video>
+          </div>
+          <div id="statusBar" class="small text-muted mt-2">Status: idle</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HLS.js -->
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script>
+let hls = null;
+
+function setStatus(msg) {
+  const el = document.getElementById('statusBar');
+  if (el) el.textContent = 'Status: ' + msg;
+}
+
+async function loadCameras() {
+  setStatus('memuat daftar kamera…');
+  try {
+    const res = await fetch('/api/state', { headers: { 'Accept': 'application/json' }});
+    const data = await res.json();
+    const sel = document.getElementById('cameraSelect');
+    const btnPlay = document.getElementById('btnPlay');
+
+    if (!data.ok) {
+      sel.innerHTML = '<option value="">— Gagal memuat —</option>';
+      btnPlay.disabled = true;
+      setStatus('gagal memuat');
+      return;
+    }
+
+    const devices = (data.devices || []).filter(d => d.type === 'CCTV' && d.stream && d.stream.url);
+    if (!devices.length) {
+      sel.innerHTML = '<option value="">— Tidak ada kamera —</option>';
+      btnPlay.disabled = true;
+      setStatus('tidak ada kamera siap stream');
+      return;
+    }
+
+    sel.innerHTML = devices.map(d => {
+      const rn = d.room && (d.room.name || d.room) ? ` · ${d.room.name || d.room}` : '';
+      const label = `${d.name || 'Kamera'}${rn}`;
+      const meta = encodeURIComponent(JSON.stringify({ url: d.stream.url, type: d.stream.type || 'hls' }));
+      return `<option value="${meta}">${label}</option>`;
+    }).join('');
+    btnPlay.disabled = false;
+    setStatus('siap');
+  } catch (e) {
+    console.error(e);
+    setStatus('error');
+  }
+}
+
+function stopPlay() {
+  const video = document.getElementById('player');
+  if (hls) { hls.destroy(); hls = null; }
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  document.getElementById('btnStop').disabled = true;
+  setStatus('stopped');
+}
+
+function playSelected() {
+  const sel = document.getElementById('cameraSelect');
+  const val = sel.value;
+  if (!val) return;
+
+  const { url, type } = JSON.parse(decodeURIComponent(val));
+  const video = document.getElementById('player');
+
+  stopPlay(); // reset
+
+  if ((type || 'hls').toLowerCase() === 'hls' || url.endsWith('.m3u8')) {
+    if (Hls.isSupported()) {
+      hls = new Hls();
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, function() {
+        video.play().catch(()=>{});
+        setStatus('playing (HLS)');
+      });
+      hls.on(Hls.Events.ERROR, function(event, data) {
+        console.warn('HLS error', data);
+        setStatus('error: ' + (data?.details || data?.type || 'HLS'));
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = url;
+      video.play().then(()=> setStatus('playing (native HLS)')).catch(()=> setStatus('error play'));
+    } else {
+      setStatus('HLS tidak didukung di browser ini.');
+    }
+  } else {
+    video.src = url; // MP4/HTTP dll
+    video.play().then(()=> setStatus('playing')).catch(()=> setStatus('error play'));
+  }
+
+  document.getElementById('btnStop').disabled = false;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadCameras();
+  document.getElementById('btnPlay').addEventListener('click', playSelected);
+  document.getElementById('btnStop').addEventListener('click', stopPlay);
+});
+</script>
+
+<%- include('../partials/footer') %>

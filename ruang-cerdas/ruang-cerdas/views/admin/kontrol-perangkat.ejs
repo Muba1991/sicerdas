@@ -1,0 +1,97 @@
+<%- include('../partials/header', { title: 'Kontrol Perangkat' }) %>
+<div class="container">
+  <div class="row g-3">
+    <div class="col-12">
+      <div class="card border-0 rounded-4 shadow">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5><i class="fa-solid fa-door-open me-2"></i><%= room ? room.name : 'Ruangan' %></h5>
+            <div>
+              Kehadiran: <span id="pillPresence" class="badge <%= room && room.presence ? 'bg-success' : 'bg-secondary' %>"><%= room && room.presence ? 'Ada orang' : 'Kosong' %></span>
+              <% if (room) { %>
+                <button class="btn btn-sm btn-outline-primary ms-2" onclick="togglePresence('<%= room._id %>', <%= !(room && room.presence) %>)"><i class="fa-solid fa-person-walking-arrow-right me-1"></i><%= room && room.presence ? 'Set Kosong' : 'Set Ada Orang' %></button>
+              <% } %>
+            </div>
+          </div>
+          <div class="row g-3">
+            <% devices.forEach(d => { %>
+              <div class="col-12 col-md-6 col-lg-4">
+                <div class="card device-card h-100 border-0 rounded-4 shadow-sm" data-device-id="<%= d._id %>">
+                  <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <h6 class="mb-0"><i class="me-2 <%= d.type==='LAMP'?'fa-solid fa-lightbulb': d.type==='AC'?'fa-solid fa-fan': d.type==='TV'?'fa-solid fa-tv':'fa-solid fa-video' %>"></i><%= d.name %> <span class="text-muted">(<%= d.type %>)</span></h6>
+                      <span class="badge <%= d.type==='CCTV' ? 'bg-info' : (d.isOn ? 'bg-success' : 'bg-danger') %>" data-role="statePill"><%= d.type==='CCTV' ? 'CCTV' : (d.isOn?'ON':'OFF') %></span>
+                    </div>
+                    <% if (d.type !== 'CCTV') { %>
+                      <button class="btn <%= d.isOn?'btn-success':'btn-danger' %> w-100 mb-2" onclick="toggleDevice('<%= d._id %>')"><i class="fa-solid fa-power-off me-2"></i><%= d.isOn?'Matikan':'Nyalakan' %></button>
+                    <% } else { %>
+                      <button class="btn btn-outline-info w-100 mb-2" disabled><i class="fa-solid fa-video me-2"></i>CCTV (Tidak dapat dimatikan)</button>
+                    <% } %>
+                    <% if (d.type === 'AC') { %>
+                      <div class="input-group">
+                        <button class="btn btn-outline-secondary" onclick="setAc('<%= d._id %>', -1)"><i class="fa-solid fa-minus"></i></button>
+                        <input class="form-control text-center" value="<%= d.acTemp %>" readOnly data-role="tempInput">
+                        <button class="btn btn-outline-secondary" onclick="setAc('<%= d._id %>', 1)"><i class="fa-solid fa-plus"></i></button>
+                      </div>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+async function toggleDevice(id) {
+  const res = await fetch('/api/devices/'+id+'/toggle', { method:'PATCH' });
+  const data = await res.json();
+  if (data.ok) {
+    Swal.fire({icon:'success', title:'Berhasil', timer:1200, showConfirmButton:false});
+  } else Swal.fire({icon:'error', title:'Gagal', text:data.error || 'Error'});
+}
+async function setAc(id, delta) {
+  const res = await fetch('/api/devices/'+id+'/temperature', { method: 'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ delta }) });
+  const data = await res.json();
+  if (!data.ok) Swal.fire({icon:'error', title:'Gagal', text:data.error || 'Error'});
+}
+async function togglePresence(roomId, present) {
+  const res = await fetch('/api/rooms/'+roomId+'/presence', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ present }) });
+  const data = await res.json();
+  if (!data.ok) Swal.fire({icon:'error', title:'Gagal', text:data.error || 'Error'});
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const socket = io();
+  socket.on('device:update', payload => {
+    const card = document.querySelector(`[data-device-id="${payload.id}"]`);
+    if (!card) return;
+    if (typeof payload.isOn !== 'undefined') {
+      const btn = card.querySelector('button.btn');
+      const pill = card.querySelector('[data-role="statePill"]');
+      const on = payload.isOn;
+      btn.classList.toggle('btn-success', on);
+      btn.classList.toggle('btn-danger', !on);
+      btn.innerHTML = `<i class="fa-solid fa-power-off me-2"></i>${on?'Matikan':'Nyalakan'}`;
+      pill.classList.toggle('bg-success', on);
+      pill.classList.toggle('bg-danger', !on);
+      pill.textContent = on ? 'ON' : 'OFF';
+    }
+    if (typeof payload.acTemp !== 'undefined') {
+      const input = card.querySelector('[data-role="tempInput"]');
+      if (input) input.value = payload.acTemp;
+    }
+  });
+  socket.on('room:update', payload => {
+    const pill = document.getElementById('pillPresence');
+    if (!pill) return;
+    if (String(payload.id) === '<%= room ? room._id : "" %>') {
+      pill.classList.toggle('bg-success', !!payload.presence);
+      pill.classList.toggle('bg-secondary', !payload.presence);
+      pill.textContent = payload.presence ? 'Ada orang' : 'Kosong';
+    }
+  });
+});
+</script>
+<%- include('../partials/footer') %>

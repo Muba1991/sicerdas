@@ -1,0 +1,167 @@
+:root{
+  --royal-blue:#1b3a8a;
+  --sky-blue:#19a7ff;
+}
+
+/* font global */
+*{font-family:'Poppins',sans-serif}
+
+/* pastikan full height + gradasi */
+html, body { min-height: 100%; }
+body{
+  min-height:100vh;
+  background: linear-gradient(135deg, var(--royal-blue), var(--sky-blue));
+  color:#202020;
+}
+
+/* efek glass */
+.bg-glass{
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(8px);
+}
+
+/* hero section tinggi layar dikurangi topbar */
+.hero{min-height: calc(100vh - 64px);}
+
+/* tombol gradient */
+.btn-gradient{
+  background: linear-gradient(135deg, var(--sky-blue), #79d1ff);
+  color:#0b2451; font-weight:600; border:none;
+}
+.btn-gradient:hover{ filter:brightness(0.95); color:#0b2451;}
+
+/* topbar gradient */
+.topbar{
+  background: linear-gradient(90deg, var(--royal-blue), var(--sky-blue));
+}
+
+/* === LOGO: lebih besar, proporsional, tidak merusak topbar === */
+.logo-img{
+  height:56px;                  /* sebelumnya 40px */
+  width:auto;                   /* jaga proporsi */
+  object-fit:contain;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2));
+}
+@media (max-width: 576px){
+  .logo-img{ height:44px; }     /* sedikit lebih kecil di HP */
+}
+
+/* sidebar kaca */
+.sidebar{
+  width:260px; min-height: calc(100vh - 56px);
+  background: rgba(255,255,255,0.2);
+  border-right: 1px solid rgba(255,255,255,0.25);
+}
+
+/* tombol di sidebar */
+.btn-sidebar{
+  background: rgba(255,255,255,0.85);
+  color:#0b2451; font-weight:500; border:none; border-radius:14px; padding:10px 14px;
+}
+.btn-sidebar:hover{ background:#fff; }
+
+/* kartu */
+.card{ background: rgba(255,255,255,0.95); }
+
+/* tombol power besar */
+.btn-power{
+  width:180px; height:180px; font-size:64px; color:white; border:0; box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+  display:inline-flex; align-items:center; justify-content:center; margin:0 auto;
+}
+.btn-power.on{ background: radial-gradient(circle at 30% 30%, #34d399, #059669); }
+.btn-power.off{ background: radial-gradient(circle at 30% 30%, #ef4444, #b91c1c); }
+
+/* center vertikal container power */
+.power-wrap{
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* badge perangkat lebih kecil */
+.device-card .badge{ font-size: .75rem; }
+
+/* Offcanvas mobile: rapikan */
+#mobileSidebar .btn-sidebar { margin-bottom: .5rem; }
+
+/* sembunyikan sidebar desktop di layar kecil */
+@media (max-width: 768px){
+  .sidebar{ display:none !important; }
+}
+
+/* === Player CCTV: pastikan video rapi dalam .ratio === */
+.ratio video{
+  width:100%;
+  height:100%;
+  object-fit:cover;       /* isi frame 16:9 dengan rapi */
+  background:#000;        /* kontras saat loading */
+}
+/* ===== Header Mobile Polishing ===== */
+.topbar{
+  background: linear-gradient(90deg, var(--royal-blue), var(--sky-blue));
+  min-height: 56px;
+}
+.topbar .side{ min-width: 88px; } /* jaga brand tetap di tengah di layar kecil */
+
+.logo-img{
+  width: 32px; height: 32px; object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2));
+}
+@media (min-width: 768px){
+  .logo-img{ width: 44px; height: 44px; }
+}
+
+.brand-title{
+  color: #fff; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.brand-sm{ font-size: .95rem; letter-spacing: .1px; }
+.brand-md{ font-size: 1.05rem; }
+
+/* Tombol hamburger agar visual konsisten */
+.btn-hamburger{
+  background: rgba(255,255,255,0.9); border: none;
+  box-shadow: 0 2px 4px rgba(0,0,0,.08);
+}
+
+/* Pindahkan badge+logout ke offcanvas saat mobile */
+@media (max-width: 767.98px){
+  .topbar .badge-user,
+  .topbar form[action="/logout"]{ display: none !important; }
+}
+
+/* Offcanvas header mengikuti tema */
+.offcanvas-header{
+  background: linear-gradient(90deg, var(--royal-blue), var(--sky-blue));
+  color: #fff;
+}
+.offcanvas-title{ color: #fff; }
+.btn-close-white{ filter: invert(1); }
+
+/* Sidebar button spacing di mobile */
+#mobileSidebar .btn-sidebar{ margin-bottom: .5rem; }
+/* ====== Realtime indicator ====== */
+.rt-indicator { min-width: 14px; }
+.rt-dot{
+  width: 10px; height: 10px; border-radius: 999px; display: inline-block;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.25);
+}
+.rt-connected   { background: #10b981; } /* hijau */
+.rt-disconnected{ background: #ef4444; } /* merah */
+.rt-connecting  { background: #f59e0b; } /* kuning */
+
+/* ====== Skeleton loader ====== */
+.skel-card { padding: 18px; }
+.skel{
+  display:block; width:100%; height:12px; border-radius:8px;
+  background: linear-gradient(90deg, rgba(255,255,255,.25), rgba(255,255,255,.45), rgba(255,255,255,.25));
+  background-size: 200% 100%;
+  animation: skelShimmer 1.2s infinite;
+}
+.skel-title{ height: 18px; margin-bottom: 12px; width: 60%; }
+.skel-line{ height: 12px; margin-bottom: 10px; }
+@keyframes skelShimmer{
+  0%{ background-position: 200% 0; }
+  100%{ background-position: -200% 0; }
+}

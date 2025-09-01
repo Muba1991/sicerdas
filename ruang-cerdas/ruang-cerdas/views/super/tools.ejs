@@ -1,0 +1,187 @@
+<%- include('../partials/header', { title: 'Tools: Diagnostik Integrasi' }) %>
+
+<div class="container py-3">
+  <div class="row g-3">
+    <!-- Diagnostik Perangkat -->
+    <div class="col-12 col-lg-8">
+      <div class="card border-0 rounded-4 shadow">
+        <div class="card-body">
+          <h5 class="mb-3"><i class="fa-solid fa-screwdriver-wrench me-2"></i>Diagnostik Perangkat</h5>
+
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-6">
+              <label class="form-label mb-1">Pilih Perangkat</label>
+              <select id="deviceSelect" class="form-select">
+                <option value="">— Memuat perangkat… —</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label mb-1">Aksi</label>
+              <div class="input-group">
+                <select id="actionSelect" class="form-select">
+                  <option value="powerOn">powerOn</option>
+                  <option value="powerOff">powerOff</option>
+                  <option value="setTemp">setTemp (AC)</option>
+                </select>
+                <input id="tempValue" type="number" min="16" max="30" step="1" class="form-control" placeholder="°C (untuk setTemp)">
+              </div>
+              <div class="form-text">Untuk <code>setTemp</code> isi suhu 16–30. Untuk aksi lain kosongi.</div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 mt-3">
+            <button id="btnPreview" class="btn btn-gradient">
+              <i class="fa-solid fa-magnifying-glass me-1"></i>Preview Payload
+            </button>
+            <button id="btnTest" class="btn btn-outline-secondary">
+              <i class="fa-solid fa-plug-circle-bolt me-1"></i>Test Bridge
+            </button>
+          </div>
+
+          <hr>
+          <label class="form-label mb-1">Hasil</label>
+          <pre id="resultBox" class="bg-light p-3 rounded-3 small mb-2" style="max-height: 320px; overflow:auto">Menunggu aksi…</pre>
+          <div class="d-flex gap-2">
+            <button id="btnCopyCurl" class="btn btn-sm btn-outline-primary" disabled>
+              <i class="fa-solid fa-copy me-1"></i>Copy cURL
+            </button>
+            <span class="form-text">
+              Mode bridge mengikuti <code>.env BRIDGE_DRY_RUN</code> (default: aktif/aman).
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Bantuan Ringkas -->
+    <div class="col-12 col-lg-4">
+      <div class="card border-0 rounded-4 shadow h-100">
+        <div class="card-body">
+          <h5 class="mb-3"><i class="fa-solid fa-circle-info me-2"></i>Bantuan</h5>
+          <ul class="small mb-0">
+            <li><b>Preview Payload</b> menampilkan <code>method</code>, <code>url</code>, <code>headers</code>, dan <code>body</code> yang akan dikirim.</li>
+            <li><b>Copy cURL</b> untuk uji via terminal (aman saat DRY_RUN aktif).</li>
+            <li><b>Test Bridge</b> mengecek endpoint bridge (ping cepat), aman meski perangkat belum ada.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function pretty(obj) {
+  try { return JSON.stringify(obj, null, 2); } catch { return String(obj); }
+}
+function setResult(obj) {
+  const box = document.getElementById('resultBox');
+  box.textContent = pretty(obj);
+}
+function toast(type, title, text) {
+  Swal.fire({ icon: type, title, text, timer: 1600, showConfirmButton: false });
+}
+
+let devicesCache = [];
+
+async function loadDevices() {
+  const sel = document.getElementById('deviceSelect');
+  sel.innerHTML = '<option value="">— Memuat perangkat… —</option>';
+  try {
+    const res = await fetch('/api/state', { headers: { 'Accept': 'application/json' }});
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.message || 'Gagal memuat');
+    devicesCache = (data.devices || []).map(d => ({
+      id: d._id,
+      name: d.name,
+      type: d.type,
+      roomName: d.room && (d.room.name || d.room) ? (d.room.name || d.room) : ''
+    }));
+    if (!devicesCache.length) {
+      sel.innerHTML = '<option value="">— Tidak ada perangkat —</option>';
+      return;
+    }
+    sel.innerHTML = devicesCache.map(d =>
+      `<option value="${d.id}">${d.name} · ${d.type}${d.roomName ? ' · ' + d.roomName : ''}</option>`
+    ).join('');
+  } catch (e) {
+    sel.innerHTML = '<option value="">— Gagal memuat —</option>';
+    toast('error', 'Gagal', e.message || 'Gagal memuat perangkat');
+  }
+}
+
+async function doPreview() {
+  const id = document.getElementById('deviceSelect').value;
+  const action = document.getElementById('actionSelect').value;
+  const temp = document.getElementById('tempValue').value;
+
+  if (!id) return toast('warning', 'Perangkat belum dipilih', '');
+  if (action === 'setTemp' && !temp) return toast('warning', 'Isi suhu untuk setTemp', '');
+
+  const payload = { action };
+  if (action === 'setTemp') payload.value = Number(temp);
+
+  setResult({ info: 'memproses preview…' });
+  try {
+    const res = await fetch(`/api/devices/${encodeURIComponent(id)}/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      toast('error', 'Gagal', data.message || 'Preview gagal');
+      setResult(data);
+      document.getElementById('btnCopyCurl').disabled = true;
+      return;
+    }
+    setResult(data);
+    document.getElementById('btnCopyCurl').disabled = !data.curl;
+    toast('success', 'Berhasil', 'Preview siap');
+  } catch (e) {
+    document.getElementById('btnCopyCurl').disabled = true;
+    toast('error', 'Gagal', e.message || 'Preview gagal');
+  }
+}
+
+async function doTest() {
+  const id = document.getElementById('deviceSelect').value;
+  if (!id) return toast('warning', 'Perangkat belum dipilih', '');
+  setResult({ info: 'mengetes koneksi bridge…' });
+  try {
+    const res = await fetch(`/api/devices/${encodeURIComponent(id)}/test-bridge`, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' },
+    });
+    const data = await res.json();
+    setResult(data);
+    if (data.ok) toast('success', 'Sukses', data.message || 'Bridge merespons');
+    else toast('warning', 'Perlu dicek', data.message || 'Bridge bermasalah');
+  } catch (e) {
+    toast('error', 'Gagal', e.message || 'Test gagal');
+  }
+}
+
+function copyCurl() {
+  const txt = document.getElementById('resultBox').textContent || '';
+  try {
+    const obj = JSON.parse(txt);
+    const curl = obj.curl || '';
+    if (!curl) return toast('warning', 'Tidak ada cURL', '');
+    navigator.clipboard.writeText(curl).then(() => {
+      toast('success', 'Disalin', 'Perintah cURL disalin');
+    });
+  } catch {
+    toast('warning', 'Konten bukan JSON', '');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadDevices();
+  document.getElementById('btnPreview').addEventListener('click', doPreview);
+  document.getElementById('btnTest').addEventListener('click', doTest);
+  document.getElementById('btnCopyCurl').addEventListener('click', copyCurl);
+});
+</script>
+
+<%- include('../partials/footer') %>

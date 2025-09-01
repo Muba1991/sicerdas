@@ -1,0 +1,123 @@
+<!-- views/partials/device-bridge-fields.ejs -->
+<div class="card shadow-sm border-0 mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong>Integrasi (Opsional)</strong>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleAdvanced">
+      Tampilkan
+    </button>
+  </div>
+  <div class="card-body" id="bridgeAdvanced" style="display:none;">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label">Provider</label>
+        <select name="bridge[provider]" class="form-select">
+          <option value="none" selected>Tidak ada (default)</option>
+          <option value="http">HTTP Bridge (Node-RED/HA)</option>
+          <option value="bardi_ir">BARDI IR (via bridge)</option>
+          <option value="tuya">Tuya Cloud</option>
+          <option value="localtuya">LocalTuya</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="col-md-8">
+        <label class="form-label">Base URL Bridge (mis. http://nas:1880)</label>
+        <input type="url" name="bridge[baseUrl]" class="form-control" placeholder="http://nas:1880">
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">Device Key / Entity ID</label>
+        <input type="text" name="bridge[deviceKey]" class="form-control" placeholder="mis. switch.ruang_a">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Auth Token (opsional)</label>
+        <input type="text" name="bridge[authToken]" class="form-control" placeholder="Bearer xxx atau token lain">
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">Header: Authorization (opsional)</label>
+        <input type="text" name="bridge[headers][Authorization]" class="form-control" placeholder="Bearer xxx">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Header: x-api-key (opsional)</label>
+        <input type="text" name="bridge[headers][x-api-key]" class="form-control" placeholder="...">
+      </div>
+
+      <div class="col-12">
+        <div class="alert alert-info small mb-2">
+          <div><strong>Template Payload (opsional)</strong> — simpan sebagai JSON atau teks. Variabel: <code>{{deviceKey}}</code>, <code>{{value}}</code> untuk suhu/mode.</div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">powerOn</label>
+        <textarea name="bridge[powerOn]" rows="3" class="form-control" placeholder='{"method":"POST","path":"/switch","body":{"id":"{{deviceKey}}","on":true}}'></textarea>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">powerOff</label>
+        <textarea name="bridge[powerOff]" rows="3" class="form-control" placeholder='{"method":"POST","path":"/switch","body":{"id":"{{deviceKey}}","on":false}}'></textarea>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">setTemp (AC)</label>
+        <textarea name="bridge[setTemp]" rows="3" class="form-control" placeholder='{"method":"POST","path":"/ac/temp","body":{"id":"{{deviceKey}}","temp":"{{value}}"}}'></textarea>
+      </div>
+    </div>
+
+    <!-- CCTV STREAM -->
+    <div id="streamGroup" class="mt-4" style="display:none;">
+      <hr>
+      <h6 class="mb-3">Stream CCTV (View-only)</h6>
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label">Stream URL (disarankan HLS .m3u8)</label>
+          <input type="url" name="stream[url]" class="form-control" placeholder="https://.../cam01.m3u8">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Tipe</label>
+          <select name="stream[type]" class="form-select">
+            <option value="hls" selected>HLS (.m3u8)</option>
+            <option value="http">HTTP</option>
+            <option value="rtsp">RTSP (perlu proxy)</option>
+            <option value="dash">DASH</option>
+            <option value="other">Lainnya</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-text mt-2">
+        CCTV <strong>tidak dapat dimatikan</strong>. Stream hanya untuk penayangan.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    const btn = document.getElementById('btnToggleAdvanced');
+    const box = document.getElementById('bridgeAdvanced');
+    const typeSel = document.getElementById('deviceTypeSelect');
+    const acTempGroup = document.getElementById('acTempGroup');
+    const streamGroup = document.getElementById('streamGroup');
+
+    if (btn && box) {
+      btn.addEventListener('click', function(){
+        const visible = box.style.display !== 'none';
+        box.style.display = visible ? 'none' : 'block';
+        btn.textContent = visible ? 'Tampilkan' : 'Sembunyikan';
+      });
+    }
+
+    function syncByType() {
+      const t = (typeSel && typeSel.value) || '';
+      if (acTempGroup) {
+        acTempGroup.style.display = (t === 'AC') ? 'block' : 'none';
+      }
+      if (streamGroup) {
+        streamGroup.style.display = (t === 'CCTV') ? 'block' : 'none';
+      }
+    }
+
+    if (typeSel) {
+      typeSel.addEventListener('change', syncByType);
+      syncByType();
+    }
+  })();
+</script>

@@ -1,0 +1,21 @@
+<script>
+(function() {
+  const success = <%- JSON.stringify((success || []).map(String)) %>;
+  const error   = <%- JSON.stringify((error   || []).map(String)) %>;
+
+  const show = (icon, title) => {
+    if (!title) return;
+    Swal.fire({
+      icon,
+      title,
+      timer: 1600,
+      showConfirmButton: false,
+      toast: true,
+      position: 'top-end'
+    });
+  };
+
+  if (Array.isArray(success)) success.forEach(msg => show('success', msg));
+  if (Array.isArray(error))   error.forEach(msg   => show('error',   msg));
+})();
+</script>

@@ -1,0 +1,43 @@
+{
+  "name": "ruang-cerdas-dinas-pendidikan-sumut",
+  "version": "1.0.0",
+  "description": "Ruang Cerdas Dinas Pendidikan Provinsi Sumatera Utara - Fullstack app (Express + Mongo + Socket.IO)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [
+    "express",
+    "socket.io",
+    "mongoose",
+    "bootstrap",
+    "sweetalert2"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.11.0",
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.8.1",
+    "connect-flash": "^0.1.1",
+    "connect-mongo": "^5.1.0",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "express-rate-limit": "^8.0.1",
+    "express-session": "^1.17.3",
+    "google-auth-library": "^10.2.1",
+    "helmet": "^8.1.0",
+    "hpp": "^0.2.3",
+    "joi": "^18.0.1",
+    "method-override": "^3.0.0",
+    "mongoose": "^8.4.4",
+    "morgan": "^1.10.1",
+    "socket.io": "^4.7.5",
+    "xss": "^1.0.15"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}

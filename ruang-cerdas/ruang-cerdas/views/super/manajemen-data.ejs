@@ -1,0 +1,757 @@
+<%- include('../partials/header', { title: 'Manajemen Data' }) %>
+<div class="container">
+  <div class="row g-4">
+
+    <!-- Kolom 1: Tambah Ruangan -->
+    <div class="col-md-4">
+      <div class="card border-0 rounded-4 shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0"><i class="fa-solid fa-door-open me-2"></i>Tambah Ruangan</h6>
+            <a href="/api/export/rooms" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+          </div>
+          <div class="input-group">
+            <input id="roomName" class="form-control" placeholder="Nama Ruangan">
+            <button class="btn btn-gradient" onclick="addRoom()">Tambah</button>
+          </div>
+          <hr>
+          <div id="roomsList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kolom 2: Tambah Admin -->
+    <div class="col-md-4">
+      <div class="card border-0 rounded-4 shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0"><i class="fa-solid fa-user-plus me-2"></i>Tambah Admin per Ruangan</h6>
+            <a href="/api/export/admins" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+          </div>
+          <div class="mb-2">
+            <input id="adminUsername" class="form-control mb-2" placeholder="Username">
+            <input id="adminPassword" type="password" class="form-control mb-2" placeholder="Password">
+            <select id="adminRoom" class="form-select"></select>
+          </div>
+          <button class="btn btn-gradient w-100" onclick="addAdmin()">Tambah Admin</button>
+          <hr>
+          <div id="adminsList" class="small text-muted">Admin terbaru akan tampil di sini (diambil dari hasil penambahan)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kolom 3: Tambah Perangkat -->
+    <div class="col-md-4">
+      <div class="card border-0 rounded-4 shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0"><i class="fa-solid fa-plus me-2"></i>Tambah Perangkat</h6>
+            <a href="/api/export/devices" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+          </div>
+
+          <div class="mb-2">
+            <input id="deviceName" class="form-control mb-2" placeholder="Nama Perangkat (mis: Lampu A)">
+            <select id="deviceType" class="form-select mb-2">
+              <option value="LAMP">Lampu</option>
+              <option value="AC">AC</option>
+              <option value="TV">TV</option>
+              <option value="CCTV">CCTV</option>
+            </select>
+            <select id="deviceRoom" class="form-select"></select>
+          </div>
+
+          <!-- Suhu AC -->
+          <div id="acTempGroup" class="mb-2" style="display:none;">
+            <input id="acTempInput" type="number" min="16" max="30" class="form-control" placeholder="Suhu Awal AC (16–30)">
+          </div>
+
+          <!-- Integrasi (opsional) -->
+          <div class="card border-0 shadow-sm mt-3">
+            <div class="card-header d-flex justify-content-between align-items-center py-2">
+              <strong>Integrasi (Opsional)</strong>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleAdvanced">Tampilkan</button>
+            </div>
+            <div class="card-body" id="bridgeAdvanced" style="display:none;">
+              <div class="row g-2">
+                <div class="col-12">
+                  <label class="form-label mb-1">Provider</label>
+                  <select id="bridgeProvider" class="form-select">
+                    <option value="none" selected>Tidak ada (default)</option>
+                    <option value="http">HTTP Bridge (Node-RED/HA)</option>
+                    <option value="bardi_ir">BARDI IR (via bridge)</option>
+                    <option value="tuya">Tuya</option>
+                    <option value="localtuya">LocalTuya</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label mb-1">Base URL Bridge</label>
+                  <input id="bridgeBaseUrl" type="url" class="form-control" placeholder="http://nas:1880">
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Device Key / Entity ID</label>
+                  <input id="bridgeDeviceKey" class="form-control" placeholder="mis. switch.ruang_a">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Auth Token (opsional)</label>
+                  <input id="bridgeAuthToken" class="form-control" placeholder="Bearer xxx / token lain">
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Header: Authorization</label>
+                  <input id="headerAuthorization" class="form-control" placeholder="Bearer xxx">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Header: x-api-key</label>
+                  <input id="headerXApiKey" class="form-control" placeholder="...">
+                </div>
+
+                <div class="col-12 small text-muted mt-2">
+                  <div><strong>Template Payload (opsional)</strong> — boleh JSON atau teks. Variabel: <code>{{deviceKey}}</code>, <code>{{value}}</code>.</div>
+                </div>
+
+                <div class="col-md-4">
+                  <label class="form-label mb-1">powerOn</label>
+                  <textarea id="tplPowerOn" rows="3" class="form-control" placeholder='{"method":"POST","path":"/switch","body":{"id":"{{deviceKey}}","on":true}}'></textarea>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label mb-1">powerOff</label>
+                  <textarea id="tplPowerOff" rows="3" class="form-control" placeholder='{"method":"POST","path":"/switch","body":{"id":"{{deviceKey}}","on":false}}'></textarea>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label mb-1">setTemp (AC)</label>
+                  <textarea id="tplSetTemp" rows="3" class="form-control" placeholder='{"method":"POST","path":"/ac/temp","body":{"id":"{{deviceKey}}","temp":"{{value}}"}}'></textarea>
+                </div>
+
+                <!-- Stream CCTV -->
+                <div id="streamGroup" class="col-12 mt-3" style="display:none;">
+                  <hr class="my-2">
+                  <h6 class="mb-2">Stream CCTV (View-only)</h6>
+                  <div class="row g-2">
+                    <div class="col-md-8">
+                      <input id="streamUrl" type="url" class="form-control" placeholder="https://.../cam01.m3u8">
+                    </div>
+                    <div class="col-md-4">
+                      <select id="streamType" class="form-select">
+                        <option value="hls" selected>HLS (.m3u8)</option>
+                        <option value="http">HTTP</option>
+                        <option value="rtsp">RTSP (butuh proxy)</option>
+                        <option value="dash">DASH</option>
+                        <option value="other">Lainnya</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-text mt-1">
+                    CCTV <strong>tidak dapat dimatikan</strong>. Stream hanya untuk penayangan.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn btn-gradient w-100 mt-3" onclick="addDevice()">Tambah Perangkat</button>
+
+          <hr>
+          <div id="devicesList"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal Detail Perangkat (sudah ada pada langkah sebelumnya) -->
+<div class="modal fade" id="deviceDetailModal" tabindex="-1" aria-labelledby="deviceDetailModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content rounded-4">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deviceDetailModalLabel">Detail Perangkat</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <div id="deviceDetailBody" class="small"></div>
+        <hr>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-outline-secondary" onclick="previewAction('powerOn')"><i class="fa-solid fa-bolt me-1"></i> Preview powerOn</button>
+          <button class="btn btn-outline-secondary" onclick="previewAction('powerOff')"><i class="fa-regular fa-circle me-1"></i> Preview powerOff</button>
+          <div id="previewTempGroup" class="input-group" style="max-width:240px; display:none;">
+            <input id="previewTempInput" type="number" min="16" max="30" class="form-control" placeholder="Suhu (16–30)">
+            <button class="btn btn-outline-secondary" onclick="previewAction('setTemp')"><i class="fa-solid fa-temperature-half me-1"></i> Preview setTemp</button>
+          </div>
+        </div>
+        <div id="previewOutput" class="mt-3" style="display:none;">
+          <div class="alert alert-info p-2 mb-2">
+            <div><strong>Request Preview</strong></div>
+            <pre class="mb-0" style="white-space:pre-wrap" id="previewJson"></pre>
+          </div>
+          <div class="alert alert-secondary p-2">
+            <div><strong>cURL</strong></div>
+            <pre class="mb-0" style="white-space:pre-wrap" id="previewCurl"></pre>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-gradient" data-bs-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Edit Perangkat (BARU) -->
+<div class="modal fade" id="editDeviceModal" tabindex="-1" aria-labelledby="editDeviceModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content rounded-4">
+      <div class="modal-header">
+        <h5 class="modal-title" id="editDeviceModalLabel">Edit Perangkat</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label mb-1">Nama</label>
+            <input id="edit-name" class="form-control" placeholder="Nama perangkat">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label mb-1">Ruangan</label>
+            <select id="edit-room" class="form-select"></select>
+          </div>
+          <div class="col-12">
+            <label class="form-label mb-1">Deskripsi</label>
+            <input id="edit-desc" class="form-control" placeholder="Deskripsi (opsional)">
+          </div>
+        </div>
+
+        <div id="edit-acTempGroup" class="mt-3" style="display:none;">
+          <label class="form-label mb-1">Suhu (AC)</label>
+          <input id="edit-acTemp" type="number" min="16" max="30" class="form-control" placeholder="16–30">
+        </div>
+
+        <div class="card border-0 shadow-sm mt-3">
+          <div class="card-header"><strong>Integrasi (Opsional)</strong></div>
+          <div class="card-body">
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label class="form-label mb-1">Provider</label>
+                <select id="edit-bridgeProvider" class="form-select">
+                  <option value="none">Tidak ada</option>
+                  <option value="http">HTTP</option>
+                  <option value="bardi_ir">BARDI IR</option>
+                  <option value="tuya">Tuya</option>
+                  <option value="localtuya">LocalTuya</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label mb-1">Base URL</label>
+                <input id="edit-bridgeBaseUrl" type="url" class="form-control" placeholder="http://nas:1880">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label mb-1">Device Key</label>
+                <input id="edit-bridgeDeviceKey" class="form-control" placeholder="switch.ruang_a">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label mb-1">Auth Token</label>
+                <input id="edit-bridgeAuthToken" class="form-control" placeholder="Bearer xxx">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label mb-1">Header Authorization</label>
+                <input id="edit-headerAuthorization" class="form-control" placeholder="Bearer xxx">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label mb-1">Header x-api-key</label>
+                <input id="edit-headerXApiKey" class="form-control" placeholder="...">
+              </div>
+
+              <div class="col-12 small text-muted mt-2">
+                <div><strong>Template Payload</strong> (opsional)</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label mb-1">powerOn</label>
+                <textarea id="edit-tplPowerOn" rows="3" class="form-control"></textarea>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label mb-1">powerOff</label>
+                <textarea id="edit-tplPowerOff" rows="3" class="form-control"></textarea>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label mb-1">setTemp</label>
+                <textarea id="edit-tplSetTemp" rows="3" class="form-control"></textarea>
+              </div>
+            </div>
+
+            <div id="edit-streamGroup" class="mt-3" style="display:none;">
+              <hr class="my-2">
+              <h6 class="mb-2">Stream CCTV</h6>
+              <div class="row g-2">
+                <div class="col-md-8">
+                  <input id="edit-streamUrl" type="url" class="form-control" placeholder="https://.../cam01.m3u8">
+                </div>
+                <div class="col-md-4">
+                  <select id="edit-streamType" class="form-select">
+                    <option value="hls">HLS (.m3u8)</option>
+                    <option value="http">HTTP</option>
+                    <option value="rtsp">RTSP</option>
+                    <option value="dash">DASH</option>
+                    <option value="other">Lainnya</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button class="btn btn-gradient" onclick="saveEditDevice()">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function refreshRooms() {
+  const res = await fetch('/api/rooms');
+  const data = await res.json();
+  const rooms = data.rooms || [];
+  const box = document.getElementById('roomsList');
+  box.innerHTML = rooms.map(r => `<div class="d-flex justify-content-between align-items-center py-1">
+      <span><i class="fa-solid fa-door-open me-2"></i>${r.name}</span>
+      <button class="btn btn-sm btn-outline-danger" onclick="deleteRoom('${r._id}', '${r.name}')"><i class="fa-solid fa-trash"></i></button>
+    </div>`).join('') || '<div class="text-muted">Belum ada ruangan</div>';
+  const opts = rooms.map(r => `<option value="${r._id}">${r.name}</option>`).join('');
+  const adminRoom = document.getElementById('adminRoom');
+  const deviceRoom = document.getElementById('deviceRoom');
+  const editRoom = document.getElementById('edit-room');
+  if (adminRoom) adminRoom.innerHTML = opts;
+  if (deviceRoom) deviceRoom.innerHTML = opts;
+  if (editRoom) editRoom.innerHTML = opts;
+}
+
+async function addRoom() {
+  const name = document.getElementById('roomName').value.trim();
+  if (!name) return;
+  const res = await fetch('/api/rooms', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name }) });
+  const data = await res.json();
+  if (data.ok) {
+    document.getElementById('roomName').value='';
+    Swal.fire({icon:'success', title:'Ruangan ditambahkan', timer:1200, showConfirmButton:false});
+    refreshRooms();
+  } else Swal.fire({icon:'error', title:'Gagal', text:data.message || data.error || 'Error'});
+}
+
+async function deleteRoom(id, name) {
+  const ok = await Swal.fire({title:'Hapus?', text:'Hapus ruangan '+name+'?', icon:'warning', showCancelButton:true, confirmButtonText:'Hapus'});
+  if (!ok.isConfirmed) return;
+  const res = await fetch('/api/rooms/'+id, { method:'DELETE' });
+  const data = await res.json();
+  if (data.ok) {
+    Swal.fire({icon:'success', title:'Dihapus', timer:1200, showConfirmButton:false});
+    refreshRooms();
+    refreshDevices();
+  } else Swal.fire({icon:'error', title:'Gagal', text:data.message || data.error || 'Error'});
+}
+
+async function addAdmin() {
+  const username = document.getElementById('adminUsername').value.trim();
+  const password = document.getElementById('adminPassword').value;
+  const roomId = document.getElementById('adminRoom').value;
+  if (!username || !password || !roomId) return;
+  const res = await fetch('/api/admins', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, password, roomId }) });
+  const data = await res.json();
+  if (data.ok) {
+    document.getElementById('adminUsername').value='';
+    document.getElementById('adminPassword').value='';
+    const list = document.getElementById('adminsList');
+    const item = document.createElement('div');
+    item.className = 'd-flex justify-content-between align-items-center py-1';
+    item.innerHTML = `<span><i class="fa-solid fa-user me-2"></i>${data.user.username}</span>
+      <button class="btn btn-sm btn-outline-danger" onclick="deleteAdmin('${data.user._id}','${data.user.username}')"><i class="fa-solid fa-trash"></i></button>`;
+    list.prepend(item);
+    Swal.fire({icon:'success', title:'Admin ditambahkan', timer:1200, showConfirmButton:false});
+  } else Swal.fire({icon:'error', title:'Gagal', text:data.message || data.error || 'Error'});
+}
+
+async function deleteAdmin(id, name) {
+  const ok = await Swal.fire({title:'Hapus?', text:'Hapus admin '+name+'?', icon:'warning', showCancelButton:true, confirmButtonText:'Hapus'});
+  if (!ok.isConfirmed) return;
+  const res = await fetch('/api/admins/'+id, { method:'DELETE' });
+  const data = await res.json();
+  if (data.ok) Swal.fire({icon:'success', title:'Admin dihapus', timer:1200, showConfirmButton:false});
+  else Swal.fire({icon:'error', title:'Gagal', text:data.message || data.error || 'Error'});
+}
+
+async function refreshDevices() {
+  const res = await fetch('/api/state');
+  const data = await res.json();
+  const devices = data.devices || [];
+  const rooms = data.rooms || [];
+  const list = document.getElementById('devicesList');
+
+  list.innerHTML = devices.map(d => {
+    const r = rooms.find(x => String(x._id) === String(d.room._id || d.room));
+    const badges = [];
+    if (d.bridge && d.bridge.provider && d.bridge.provider !== 'none') {
+      badges.push('<span class="badge bg-success me-1">Bridge</span>');
+    }
+    if (d.stream && d.stream.url) {
+      badges.push('<span class="badge bg-info text-dark me-1">Stream</span>');
+    }
+    const testBtn = (d.bridge && d.bridge.provider && d.bridge.provider !== 'none')
+      ? `<button class="btn btn-sm btn-outline-primary me-2" title="Uji Koneksi" onclick="testBridge('${d._id}')"><i class="fa-solid fa-plug"></i></button>`
+      : '';
+    const detailBtn = `<button class="btn btn-sm btn-outline-secondary me-2" title="Detail" onclick="openDeviceDetail('${d._id}')"><i class="fa-solid fa-circle-info"></i></button>`;
+    const editBtn = `<button class="btn btn-sm btn-outline-warning me-2" title="Edit" onclick="openEditDevice('${d._id}')"><i class="fa-solid fa-pen-to-square"></i></button>`;
+
+    return `<div class="d-flex justify-content-between align-items-center py-1">
+      <span>
+        <i class="fa-solid ${d.type==='LAMP'?'fa-lightbulb': d.type==='AC'?'fa-fan': d.type==='TV'?'fa-tv':'fa-video'} me-2"></i>
+        ${d.name} <span class="text-muted">(${d.type})</span>
+        · <span class="badge bg-light text-dark">${r? r.name:''}</span>
+        ${badges.join('')}
+      </span>
+      <span class="d-flex align-items-center">
+        ${detailBtn}
+        ${editBtn}
+        ${testBtn}
+        <button class="btn btn-sm btn-outline-danger" onclick="deleteDevice('${d._id}','${d.name}')" title="Hapus"><i class="fa-solid fa-trash"></i></button>
+      </span>
+    </div>`;
+  }).join('') || '<div class="text-muted">Belum ada perangkat</div>';
+}
+
+function parseMaybeJson(str) {
+  if (!str) return undefined;
+  const s = String(str).trim();
+  if (!s) return undefined;
+  if (s.startsWith('{') || s.startsWith('[')) {
+    try { return JSON.parse(s); } catch (e) { /* biarkan string */ }
+  }
+  return s;
+}
+
+function buildBridgePayload() {
+  const provider = document.getElementById('bridgeProvider')?.value || 'none';
+  const baseUrl = document.getElementById('bridgeBaseUrl')?.value?.trim() || '';
+  const deviceKey = document.getElementById('bridgeDeviceKey')?.value?.trim() || '';
+  const authToken = document.getElementById('bridgeAuthToken')?.value?.trim() || '';
+  const hAuth = document.getElementById('headerAuthorization')?.value?.trim() || '';
+  const hKey  = document.getElementById('headerXApiKey')?.value?.trim() || '';
+  const powerOn  = parseMaybeJson(document.getElementById('tplPowerOn')?.value);
+  const powerOff = parseMaybeJson(document.getElementById('tplPowerOff')?.value);
+  const setTemp  = parseMaybeJson(document.getElementById('tplSetTemp')?.value);
+
+  const hasAny =
+    (provider && provider !== 'none') ||
+    baseUrl || deviceKey || authToken || hAuth || hKey || powerOn || powerOff || setTemp;
+  if (!hasAny) return undefined;
+
+  const bridge = { provider };
+  if (baseUrl) bridge.baseUrl = baseUrl;
+  if (deviceKey) bridge.deviceKey = deviceKey;
+  if (authToken) bridge.authToken = authToken;
+  if (hAuth || hKey) {
+    bridge.headers = {};
+    if (hAuth) bridge.headers['Authorization'] = hAuth;
+    if (hKey)  bridge.headers['x-api-key'] = hKey;
+  }
+  if (powerOn)  bridge.powerOn = powerOn;
+  if (powerOff) bridge.powerOff = powerOff;
+  if (setTemp)  bridge.setTemp = setTemp;
+
+  return bridge;
+}
+
+function buildStreamPayload(type) {
+  if (type !== 'CCTV') return undefined;
+  const url = document.getElementById('streamUrl')?.value?.trim() || '';
+  const st  = document.getElementById('streamType')?.value || 'hls';
+  if (!url) return undefined;
+  return { url, type: st };
+}
+
+async function addDevice() {
+  const name = document.getElementById('deviceName').value.trim();
+  const type = document.getElementById('deviceType').value;
+  const roomId = document.getElementById('deviceRoom').value;
+  if (!name || !type || !roomId) return;
+
+  const body = { name, type, roomId };
+
+  if (type === 'AC') {
+    const t = document.getElementById('acTempInput')?.value;
+    if (t !== undefined && t !== null && String(t).trim() !== '') {
+      const num = Number(t);
+      if (Number.isFinite(num)) body.acTemp = num;
+    }
+  }
+
+  const bridge = buildBridgePayload();
+  if (bridge) body.bridge = bridge;
+
+  const stream = buildStreamPayload(type);
+  if (stream) body.stream = stream;
+
+  const res = await fetch('/api/devices', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (data.ok) {
+    document.getElementById('deviceName').value='';
+    const acInput = document.getElementById('acTempInput');
+    if (acInput) acInput.value='';
+    Swal.fire({icon:'success', title:'Perangkat ditambahkan', timer:1200, showConfirmButton:false});
+    refreshDevices();
+  } else {
+    Swal.fire({icon:'error', title:'Gagal', text: data.message || data.error || 'Error'});
+  }
+}
+
+async function deleteDevice(id, name) {
+  const ok = await Swal.fire({title:'Hapus?', text:'Hapus perangkat '+name+'?', icon:'warning', showCancelButton:true, confirmButtonText:'Hapus'});
+  if (!ok.isConfirmed) return;
+  const res = await fetch('/api/devices/'+id, { method:'DELETE' });
+  const data = await res.json();
+  if (data.ok) {
+    Swal.fire({icon:'success', title:'Dihapus', timer:1200, showConfirmButton:false});
+    refreshDevices();
+  } else Swal.fire({icon:'error', title:'Gagal', text:data.message || data.error || 'Error'});
+}
+
+async function testBridge(id) {
+  try {
+    const res = await fetch(`/api/devices/${id}/test-bridge`, { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      Swal.fire({ icon: 'success', title: 'Bridge OK', html: `Status: <b>${data.status}</b><br>Lama: <b>${data.elapsedMs} ms</b>`, timer: 2500, showConfirmButton: false });
+    } else {
+      Swal.fire({ icon: 'error', title: 'Gagal Uji', text: data.message || data.error || 'Tidak dapat menghubungi bridge' });
+    }
+  } catch (e) {
+    Swal.fire({ icon:'error', title:'Gagal Uji', text:'Terjadi kesalahan jaringan.' });
+  }
+}
+
+// ===== Detail & Preview (sudah ada) =====
+let currentDetailDevice = null;
+async function openDeviceDetail(id) {
+  try {
+    const res = await fetch(`/api/devices/${id}`);
+    const data = await res.json();
+    if (!data.ok) return Swal.fire({ icon:'error', title:'Gagal', text:data.message || 'Tidak dapat mengambil detail perangkat' });
+    currentDetailDevice = data.device;
+    const d = data.device;
+    const rows = [];
+    rows.push(`<div><b>Nama</b>: ${d.name}</div>`);
+    rows.push(`<div><b>Tipe</b>: ${d.type}</div>`);
+    rows.push(`<div><b>Ruangan</b>: ${d.room?.name || d.room || '-'}</div>`);
+    if (d.description) rows.push(`<div><b>Deskripsi</b>: ${d.description}</div>`);
+    if (d.type === 'AC' && Number.isFinite(d.acTemp)) rows.push(`<div><b>Suhu</b>: ${d.acTemp}°C</div>`);
+    if (d.bridge && d.bridge.provider && d.bridge.provider !== 'none') {
+      rows.push('<hr><div class="mb-1"><b>Bridge</b></div>');
+      rows.push(`<div>Provider: <code>${d.bridge.provider}</code></div>`);
+      if (d.bridge.baseUrl) rows.push(`<div>Base URL: <code>${d.bridge.baseUrl}</code></div>`);
+      if (d.bridge.deviceKey) rows.push(`<div>Device Key: <code>${d.bridge.deviceKey}</code></div>`);
+      if (d.bridge.headers && Object.keys(d.bridge.headers).length) {
+        rows.push('<div>Headers:</div><pre class="bg-light p-2 rounded" style="white-space:pre-wrap;">'+ JSON.stringify(d.bridge.headers, null, 2) + '</pre>');
+      }
+      rows.push('<div class="mt-1">Template:</div><pre class="bg-light p-2 rounded" style="white-space:pre-wrap;">'+ JSON.stringify({ powerOn: d.bridge.powerOn, powerOff: d.bridge.powerOff, setTemp: d.bridge.setTemp }, null, 2) + '</pre>');
+    } else {
+      rows.push('<hr><div><b>Bridge</b>: <span class="text-muted">Belum dikonfigurasi</span></div>');
+    }
+    if (d.type === 'CCTV') {
+      if (d.stream && d.stream.url) {
+        rows.push('<hr><div class="mb-1"><b>Stream</b></div>');
+        rows.push(`<div>URL: <code>${d.stream.url}</code></div>`);
+        rows.push(`<div>Tipe: <code>${d.stream.type || 'hls'}</code></div>`);
+      } else {
+        rows.push('<hr><div><b>Stream</b>: <span class="text-muted">Belum diisi</span></div>');
+      }
+    }
+    document.getElementById('deviceDetailBody').innerHTML = rows.join('');
+    document.getElementById('previewOutput').style.display = 'none';
+    document.getElementById('previewTempGroup').style.display = (d.type === 'AC') ? 'flex' : 'none';
+    new bootstrap.Modal(document.getElementById('deviceDetailModal')).show();
+  } catch {
+    Swal.fire({ icon:'error', title:'Gagal', text:'Terjadi masalah saat membuka detail.' });
+  }
+}
+
+async function previewAction(action) {
+  if (!currentDetailDevice) return;
+  const id = currentDetailDevice._id;
+  const payload = { action };
+  if (action === 'setTemp') {
+    const v = Number(document.getElementById('previewTempInput').value);
+    if (!Number.isFinite(v)) return Swal.fire({ icon:'warning', title:'Isi Suhu', text:'Masukkan nilai suhu 16–30 untuk preview.' });
+    payload.value = v;
+  }
+  const res = await fetch(`/api/devices/${id}/preview`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const data = await res.json();
+  if (!data.ok) return Swal.fire({ icon:'error', title:'Gagal Preview', text: data.message || data.error || 'Tidak dapat membuat preview.' });
+  document.getElementById('previewJson').textContent = JSON.stringify(data.request, null, 2);
+  document.getElementById('previewCurl').textContent = data.curl || '';
+  document.getElementById('previewOutput').style.display = 'block';
+}
+
+// ===== Edit Perangkat (BARU) =====
+let currentEditDevice = null;
+
+function buildEditBridgePayload() {
+  const provider = document.getElementById('edit-bridgeProvider')?.value || 'none';
+  const baseUrl = document.getElementById('edit-bridgeBaseUrl')?.value?.trim() || '';
+  const deviceKey = document.getElementById('edit-bridgeDeviceKey')?.value?.trim() || '';
+  const authToken = document.getElementById('edit-bridgeAuthToken')?.value?.trim() || '';
+  const hAuth = document.getElementById('edit-headerAuthorization')?.value?.trim() || '';
+  const hKey  = document.getElementById('edit-headerXApiKey')?.value?.trim() || '';
+  const powerOn  = parseMaybeJson(document.getElementById('edit-tplPowerOn')?.value);
+  const powerOff = parseMaybeJson(document.getElementById('edit-tplPowerOff')?.value);
+  const setTemp  = parseMaybeJson(document.getElementById('edit-tplSetTemp')?.value);
+
+  const hasAny = (provider && provider !== 'none') || baseUrl || deviceKey || authToken || hAuth || hKey || powerOn || powerOff || setTemp;
+  if (!hasAny) return undefined;
+
+  const bridge = { provider };
+  if (baseUrl) bridge.baseUrl = baseUrl;
+  if (deviceKey) bridge.deviceKey = deviceKey;
+  if (authToken) bridge.authToken = authToken;
+  if (hAuth || hKey) {
+    bridge.headers = {};
+    if (hAuth) bridge.headers['Authorization'] = hAuth;
+    if (hKey)  bridge.headers['x-api-key'] = hKey;
+  }
+  if (powerOn)  bridge.powerOn = powerOn;
+  if (powerOff) bridge.powerOff = powerOff;
+  if (setTemp)  bridge.setTemp = setTemp;
+
+  return bridge;
+}
+
+function buildEditStreamPayload() {
+  const url = document.getElementById('edit-streamUrl')?.value?.trim() || '';
+  const st  = document.getElementById('edit-streamType')?.value || 'hls';
+  if (!url) return undefined;
+  return { url, type: st };
+}
+
+async function openEditDevice(id) {
+  const res = await fetch(`/api/devices/${id}`);
+  const data = await res.json();
+  if (!data.ok) return Swal.fire({ icon:'error', title:'Gagal', text:data.message || 'Tidak dapat mengambil detail perangkat' });
+  const d = data.device;
+  currentEditDevice = d;
+
+  document.getElementById('edit-name').value = d.name || '';
+  document.getElementById('edit-desc').value = d.description || '';
+
+  // isi select ruangan
+  const roomSel = document.getElementById('edit-room');
+  for (const opt of roomSel.options) {
+    opt.selected = (String(opt.value) === String(d.room?._id || d.room));
+  }
+
+  // AC & CCTV groups
+  document.getElementById('edit-acTempGroup').style.display = (d.type === 'AC') ? 'block' : 'none';
+  document.getElementById('edit-streamGroup').style.display = (d.type === 'CCTV') ? 'block' : 'none';
+  document.getElementById('edit-acTemp').value = (d.type === 'AC' && Number.isFinite(d.acTemp)) ? d.acTemp : '';
+
+  // Bridge
+  const b = d.bridge || {};
+  document.getElementById('edit-bridgeProvider').value = b.provider || 'none';
+  document.getElementById('edit-bridgeBaseUrl').value = b.baseUrl || '';
+  document.getElementById('edit-bridgeDeviceKey').value = b.deviceKey || '';
+  document.getElementById('edit-bridgeAuthToken').value = b.authToken || '';
+  document.getElementById('edit-headerAuthorization').value = (b.headers && b.headers.Authorization) || '';
+  document.getElementById('edit-headerXApiKey').value = (b.headers && b.headers['x-api-key']) || '';
+  document.getElementById('edit-tplPowerOn').value = (typeof b.powerOn === 'string') ? b.powerOn : (b.powerOn ? JSON.stringify(b.powerOn, null, 2) : '');
+  document.getElementById('edit-tplPowerOff').value = (typeof b.powerOff === 'string') ? b.powerOff : (b.powerOff ? JSON.stringify(b.powerOff, null, 2) : '');
+  document.getElementById('edit-tplSetTemp').value = (typeof b.setTemp === 'string') ? b.setTemp : (b.setTemp ? JSON.stringify(b.setTemp, null, 2) : '');
+
+  // Stream
+  const s = d.stream || {};
+  document.getElementById('edit-streamUrl').value = s.url || '';
+  document.getElementById('edit-streamType').value = s.type || 'hls';
+
+  new bootstrap.Modal(document.getElementById('editDeviceModal')).show();
+}
+
+async function saveEditDevice() {
+  if (!currentEditDevice) return;
+  const id = currentEditDevice._id;
+  const name = document.getElementById('edit-name').value.trim();
+  const description = document.getElementById('edit-desc').value.trim();
+  const roomId = document.getElementById('edit-room').value;
+
+  const body = {};
+  if (name) body.name = name;
+  if (description || description === '') body.description = description;
+  if (roomId) body.roomId = roomId;
+
+  if (currentEditDevice.type === 'AC') {
+    const t = document.getElementById('edit-acTemp').value;
+    if (String(t).trim() !== '') {
+      const num = Number(t);
+      if (Number.isFinite(num)) body.acTemp = num;
+    }
+  }
+
+  const bridge = buildEditBridgePayload();
+  if (bridge) body.bridge = bridge;
+
+  if (currentEditDevice.type === 'CCTV') {
+    const stream = buildEditStreamPayload();
+    if (stream) body.stream = stream;
+  }
+
+  const res = await fetch(`/api/devices/${id}`, {
+    method: 'PATCH',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (data.ok) {
+    Swal.fire({ icon:'success', title:'Tersimpan', timer:1200, showConfirmButton:false });
+    bootstrap.Modal.getInstance(document.getElementById('editDeviceModal')).hide();
+    refreshDevices();
+  } else {
+    Swal.fire({ icon:'error', title:'Gagal', text: data.message || data.error || 'Gagal menyimpan perubahan.' });
+  }
+}
+
+function syncDeviceTypeUI() {
+  const typeSel = document.getElementById('deviceType');
+  const t = typeSel ? typeSel.value : '';
+  const acGroup = document.getElementById('acTempGroup');
+  const streamGroup = document.getElementById('streamGroup');
+  if (acGroup) acGroup.style.display = (t === 'AC') ? 'block' : 'none';
+  if (streamGroup) streamGroup.style.display = (t === 'CCTV') ? 'block' : 'none';
+}
+
+function initAdvancedToggle() {
+  const btn = document.getElementById('btnToggleAdvanced');
+  const box = document.getElementById('bridgeAdvanced');
+  if (btn && box) {
+    btn.addEventListener('click', () => {
+      const vis = box.style.display !== 'none';
+      box.style.display = vis ? 'none' : 'block';
+      btn.textContent = vis ? 'Tampilkan' : 'Sembunyikan';
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  refreshRooms();
+  refreshDevices();
+  initAdvancedToggle();
+  syncDeviceTypeUI();
+  const typeSel = document.getElementById('deviceType');
+  typeSel && typeSel.addEventListener('change', syncDeviceTypeUI);
+});
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,24 @@
+<%- include('partials/header', { title: 'Login' }) %>
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-5">
+      <div class="card shadow-lg border-0 rounded-4">
+        <div class="card-body p-4">
+          <h4 class="mb-3 text-center">Login</h4>
+          <form action="/login" method="post" class="d-grid gap-3">
+            <div>
+              <label class="form-label">Username</label>
+              <input type="text" name="username" class="form-control" required>
+            </div>
+            <div>
+              <label class="form-label">Password</label>
+              <input type="password" name="password" class="form-control" required>
+            </div>
+            <button class="btn btn-gradient w-100"><i class="fa-solid fa-right-to-bracket me-2"></i>Masuk</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

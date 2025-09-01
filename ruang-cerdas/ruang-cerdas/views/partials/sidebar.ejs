@@ -1,0 +1,55 @@
+<aside class="sidebar d-none d-md-block">
+  <div class="p-3">
+    <ul class="nav flex-column gap-2">
+      <% if (user.role === 'SUPER_ADMIN') { %>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/super/control-sentral">
+            <i class="fa-solid fa-power-off me-2"></i>Kontrol Sentral
+          </a>
+        </li>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/super/daftar-perangkat">
+            <i class="fa-solid fa-list-check me-2"></i>Daftar Perangkat
+          </a>
+        </li>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/super/kontrol-perangkat">
+            <i class="fa-solid fa-sliders me-2"></i>Kontrol Perangkat
+          </a>
+        </li>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/super/otomasi">
+            <i class="fa-solid fa-robot me-2"></i>Otomasi
+          </a>
+        </li>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/super/manajemen-data">
+            <i class="fa-solid fa-database me-2"></i>Manajemen Data
+          </a>
+        </li>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/super/cctv">
+            <i class="fa-solid fa-video me-2"></i>Monitor CCTV
+          </a>
+        </li>
+        <!-- ➕ Baru: Tools (Diagnostik Integrasi) -->
+        <li>
+          <a class="btn btn-sidebar w-100" href="/super/tools">
+            <i class="fa-solid fa-toolbox me-2"></i>Tools
+          </a>
+        </li>
+      <% } else { %>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/admin/daftar-perangkat">
+            <i class="fa-solid fa-list-check me-2"></i>Daftar Perangkat
+          </a>
+        </li>
+        <li>
+          <a class="btn btn-sidebar w-100" href="/admin/kontrol-perangkat">
+            <i class="fa-solid fa-sliders me-2"></i>Kontrol Perangkat
+          </a>
+        </li>
+      <% } %>
+    </ul>
+  </div>
+</aside>

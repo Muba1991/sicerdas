@@ -1,0 +1,309 @@
+<%- include('../partials/header', { title: 'Kontrol Perangkat' }) %>
+
+<div class="container py-3">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h4 class="m-0"><i class="fa-solid fa-sliders me-2"></i>Kontrol Perangkat</h4>
+    <div class="d-flex align-items-center gap-2">
+      <span class="text-muted small">Filter ruangan:</span>
+      <select id="roomFilter" class="form-select form-select-sm" style="min-width:220px">
+        <option value="">Semua Ruangan</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="devicesWrap" class="row g-3">
+    <!-- akan diisi via JS -->
+  </div>
+</div>
+
+<script>
+function iconFor(type){
+  switch(type){
+    case 'LAMP': return 'fa-lightbulb';
+    case 'AC':   return 'fa-fan';
+    case 'TV':   return 'fa-tv';
+    case 'CCTV': return 'fa-video';
+    default:     return 'fa-microchip';
+  }
+}
+
+function statusPill(on, type){
+  if(type === 'CCTV') return '<span class="badge text-bg-dark">View-only</span>';
+  return on
+    ? '<span class="badge text-bg-success">ON</span>'
+    : '<span class="badge text-bg-secondary">OFF</span>';
+}
+
+function bridgeBadgeHtml(id, text, ok){
+  const cls = ok === true ? 'bg-success' : (ok === false ? 'bg-danger' : 'bg-secondary');
+  const label = text || (ok === true ? 'OK' : ok === false ? 'Error' : 'Unknown');
+  return `<span id="bridge-badge-${id}" class="badge ${cls}">${label}</span>`;
+}
+
+function acControlsHtml(d){
+  if (d.type !== 'AC') return '';
+  const t = Number.isFinite(d.acTemp) ? d.acTemp : '-';
+  return `
+    <div class="mt-2 d-flex align-items-center gap-2">
+      <div class="small text-muted">Suhu: <b id="ac-temp-${d._id}">${t}</b>°C</div>
+      <div class="btn-group btn-group-sm" role="group">
+        <button class="btn btn-outline-secondary" onclick="setAcTemp('${d._id}', -1)"><i class="fa-solid fa-minus"></i></button>
+        <button class="btn btn-outline-secondary" onclick="setAcTemp('${d._id}', +1)"><i class="fa-solid fa-plus"></i></button>
+      </div>
+    </div>
+  `;
+}
+
+function deviceCardHtml(d){
+  const roomName = d.room && d.room.name ? d.room.name : '';
+  const isOn = !!d.isOn;
+  const toggleBtn = (d.type === 'CCTV')
+    ? `<a class="btn btn-outline-dark btn-sm" href="/super/cctv"><i class="fa-solid fa-eye me-1"></i>Lihat CCTV</a>`
+    : `<button class="btn ${isOn ? 'btn-outline-danger' : 'btn-outline-success'} btn-sm" onclick="toggleDevice('${d._id}')">
+         <i class="fa-solid fa-power-off me-1"></i>${isOn ? 'Matikan' : 'Nyalakan'}
+       </button>`;
+
+  return `
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card border-0 rounded-4 shadow device-card h-100">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex align-items-start justify-content-between">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid ${iconFor(d.type)}"></i>
+              <strong>${d.name}</strong>
+            </div>
+            <div class="small text-muted mt-1">${d.type}${roomName ? ' · '+roomName : ''}</div>
+          </div>
+          <div class="d-flex flex-column align-items-end gap-1">
+            ${bridgeBadgeHtml(d._id, 'Unknown', null)}
+            <span id="status-pill-${d._id}">${statusPill(isOn, d.type)}</span>
+          </div>
+        </div>
+
+        ${acControlsHtml(d)}
+
+        <div class="mt-3 d-flex flex-wrap gap-2">
+          ${toggleBtn}
+          <button class="btn btn-outline-secondary btn-sm" onclick="testBridge('${d._id}','${d.name}')">
+            <i class="fa-solid fa-plug-circle-bolt me-1"></i>Cek Bridge
+          </button>
+          <button class="btn btn-outline-primary btn-sm" onclick="previewPayload('${d._id}','${d.type}')">
+            <i class="fa-solid fa-magnifying-glass me-1"></i>Preview Payload
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- Helpers ---------- */
+function escapeHtml(s){
+  return String(s)
+    .replaceAll('&','&amp;')
+    .replaceAll('<','&lt;')
+    .replaceAll('>','&gt;')
+    .replaceAll('"','&quot;')
+    .replaceAll("'",'&#039;');
+}
+
+function toast(icon, title, text){
+  Swal.fire({ icon, title, text, timer: 1500, showConfirmButton: false });
+}
+
+function setBridgeBadge(id, ok, label){
+  const el = document.getElementById('bridge-badge-'+id);
+  if(!el) return;
+  el.classList.remove('bg-success','bg-danger','bg-secondary');
+  el.classList.add(ok === true ? 'bg-success' : (ok === false ? 'bg-danger' : 'bg-secondary'));
+  el.textContent = label || (ok === true ? 'OK' : ok === false ? 'Error' : 'Unknown');
+}
+
+function setStatusPill(id, on, type){
+  const el = document.getElementById('status-pill-'+id);
+  if(!el) return;
+  el.innerHTML = statusPill(!!on, type);
+}
+
+function setAcTempText(id, temp){
+  const el = document.getElementById('ac-temp-'+id);
+  if(el) el.textContent = temp;
+}
+
+/* ---------- State ---------- */
+let STATE = { rooms: [], devices: [] };
+
+async function loadState(){
+  const res = await fetch('/api/state', { headers: { 'Accept':'application/json' }});
+  return await res.json();
+}
+
+function renderRoomsSelect(){
+  const sel = document.getElementById('roomFilter');
+  const options = ['<option value="">Semua Ruangan</option>']
+    .concat(STATE.rooms.map(r => `<option value="${r._id}">${r.name}</option>`));
+  sel.innerHTML = options.join('');
+}
+
+function renderDevices(){
+  const wrap = document.getElementById('devicesWrap');
+  const roomId = document.getElementById('roomFilter').value;
+  const filtered = roomId ? STATE.devices.filter(d => String(d.room && (d.room._id || d.room)) === String(roomId)) : STATE.devices.slice();
+  if(!filtered.length){
+    wrap.innerHTML = `
+      <div class="col-12">
+        <div class="card border-0 rounded-4 shadow">
+          <div class="card-body text-center text-muted">Tidak ada perangkat untuk filter saat ini.</div>
+        </div>
+      </div>`;
+    return;
+  }
+  wrap.innerHTML = filtered.map(deviceCardHtml).join('');
+}
+
+/* ---------- Actions ---------- */
+async function toggleDevice(id){
+  try{
+    const res = await fetch(`/api/devices/${encodeURIComponent(id)}/toggle`, {
+      method:'PATCH',
+      headers: { 'Accept':'application/json' }
+    });
+    const data = await res.json();
+    if(!data.ok) return toast('error','Gagal', data.error || 'Toggle gagal');
+
+    // Update di memori & UI
+    const idx = STATE.devices.findIndex(x => String(x._id) === String(id));
+    if(idx >= 0){
+      STATE.devices[idx].isOn = data.device.isOn;
+      setStatusPill(id, data.device.isOn, STATE.devices[idx].type);
+      toast('success', data.device.isOn ? 'Dinyalakan' : 'Dimatikan', '');
+    }
+  }catch(e){
+    toast('error','Error', e.message || 'Toggle gagal');
+  }
+}
+
+async function setAcTemp(id, delta){
+  try{
+    const res = await fetch(`/api/devices/${encodeURIComponent(id)}/temperature`, {
+      method:'PATCH',
+      headers: { 'Content-Type':'application/json', 'Accept':'application/json' },
+      body: JSON.stringify({ delta })
+    });
+    const data = await res.json();
+    if(!data.ok) return toast('error','Gagal', data.error || 'Set suhu gagal');
+
+    // Update memori & UI
+    const idx = STATE.devices.findIndex(x => String(x._id) === String(id));
+    if(idx >= 0){
+      STATE.devices[idx].acTemp = data.device.acTemp;
+      setAcTempText(id, data.device.acTemp);
+      toast('success','Suhu diperbarui', '');
+    }
+  }catch(e){
+    toast('error','Error', e.message || 'Set suhu gagal');
+  }
+}
+
+async function testBridge(id, name){
+  setBridgeBadge(id, null, 'Testing…');
+  try{
+    const res = await fetch(`/api/devices/${encodeURIComponent(id)}/test-bridge`, {
+      method:'POST', headers:{ 'Accept':'application/json' }
+    });
+    const data = await res.json();
+    const ok = !!data.ok;
+    const label = ok ? (data.status ? `OK ${data.status}` : 'OK') : (data.message || 'Error');
+    setBridgeBadge(id, ok, label);
+    Swal.fire({
+      icon: ok ? 'success':'warning',
+      title: ok ? 'Bridge OK' : 'Perlu Dicek',
+      html: `<pre class="text-start" style="white-space:pre-wrap">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`,
+      width: 700
+    });
+  }catch(e){
+    setBridgeBadge(id, false, 'Error');
+    toast('error','Gagal','Tidak dapat menghubungi endpoint test-bridge');
+  }
+}
+
+async function previewPayload(id, type){
+  const action = (type === 'AC') ? 'setTemp' : 'powerOn';
+  const payload = (action === 'setTemp') ? { action, value: 24 } : { action };
+
+  try{
+    const res = await fetch(`/api/devices/${encodeURIComponent(id)}/preview`, {
+      method:'POST',
+      headers: { 'Content-Type':'application/json', 'Accept':'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if(!data.ok){
+      return Swal.fire({icon:'error', title:'Preview gagal', text: data.message || 'Unknown error'});
+    }
+    const curl = data.curl || '(tidak tersedia)';
+    Swal.fire({
+      icon:'info',
+      title:'Preview Payload',
+      html: `
+        <div class="text-start">
+          <div class="mb-2"><b>Aksi:</b> ${data.action}</div>
+          <div class="mb-2"><b>Request:</b>
+            <pre style="white-space:pre-wrap">${escapeHtml(JSON.stringify(data.request, null, 2))}</pre>
+          </div>
+          <div class="mb-2"><b>cURL:</b>
+            <pre style="white-space:pre-wrap">${escapeHtml(curl)}</pre>
+          </div>
+          <div class="small text-muted">Catatan: Mode mengikuti <code>BRIDGE_DRY_RUN</code> di .env</div>
+        </div>
+      `,
+      width: 800,
+      showCancelButton: true,
+      showConfirmButton: true,
+      confirmButtonText: 'Copy cURL',
+      cancelButtonText: 'Tutup'
+    }).then(res=>{
+      if(res.isConfirmed && data.curl){
+        navigator.clipboard.writeText(data.curl).then(()=>{
+          Swal.fire({icon:'success', title:'cURL disalin', timer:1200, showConfirmButton:false});
+        });
+      }
+    });
+  }catch(e){
+    Swal.fire({icon:'error', title:'Error', text: e.message || 'Gagal memproses preview'});
+  }
+}
+
+/* ---------- Init ---------- */
+document.addEventListener('DOMContentLoaded', async () => {
+  try{
+    const data = await loadState();
+    if(!data.ok) throw new Error(data.error || 'Gagal memuat state');
+
+    STATE.rooms = data.rooms || [];
+    STATE.devices = (data.devices || []).map(d => {
+      // normalisasi room menjadi object { _id, name } jika populate tak lengkap
+      if (d.room && typeof d.room === 'string') {
+        const found = (STATE.rooms || []).find(r => String(r._id) === String(d.room));
+        if (found) d.room = found;
+      }
+      return d;
+    });
+
+    renderRoomsSelect();
+    renderDevices();
+
+    document.getElementById('roomFilter').addEventListener('change', renderDevices);
+  }catch(e){
+    const wrap = document.getElementById('devicesWrap');
+    wrap.innerHTML = `
+      <div class="col-12">
+        <div class="card border-0 rounded-4 shadow">
+          <div class="card-body text-center text-danger">Gagal memuat data: ${e.message || e}</div>
+        </div>
+      </div>`;
+  }
+});
+</script>
+
+<%- include('../partials/footer') %>
